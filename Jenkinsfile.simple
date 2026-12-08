@@ -31,5 +31,15 @@ pipeline {
                 }
             }
         }
+        stage('FOSSA License Scan') {
+            steps {
+                dir('debit-service-repo') {
+                    withCredentials([string(credentialsId: 'fossa-api-key', variable: 'FOSSA_API_KEY')]) {
+                        sh 'fossa analyze'
+                        sh 'fossa test'
+                    }
+                }
+            }
+        }
     }
 }

@@ -19,7 +19,7 @@ pipeline {
             steps {
                 dir('debit-service-repo') {
                     withSonarQubeEnv('sonar') {
-                        sh 'mvn -B sonar:sonar -Dsonar.projectKey=debit-service'
+                        sh 'mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=debit-service'
                     }
                 }
             }

@@ -1,46 +1,69 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-  <modelVersion>4.0.0</modelVersion>
-  <parent>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.3</version>
-    <relativePath/>
-  </parent>
-  <groupId>com.example.bank</groupId>
-  <artifactId>debit-service</artifactId>
-  <version>1.0.0</version>
-  <packaging>jar</packaging>
-  <name>debit-service</name>
-  <description>Demo debit card and transaction REST API</description>
-  <properties><java.version>21</java.version></properties>
-  <dependencies>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-webmvc</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-actuator</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-validation</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
-  <build>
-    <finalName>debit-service</finalName>
-    <plugins>
-      <plugin>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-maven-plugin</artifactId>
-      </plugin>
-    </plugins>
-  </build>
-</project>
+pipeline {
+    agent any
+    tools {
+        maven 'maven3'
+        jdk 'jdk21'
+    }
+    stages {
+        stage('Checkout') {
+            steps { checkout scm }
+        }
+        stage('Build') {
+            steps {
+                dir('debit-service-repo') {
+                    sh 'mvn -B clean package -DskipTests'
+                }
+            }
+        }
+        stage('SonarQube Analysis') {
+            steps {
+                dir('debit-service-repo') {
+                    withSonarQubeEnv('sonar') {
+                        sh 'mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=debit-service'
+                    }
+                }
+            }
+        }
+        stage('SonarQube Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+        stage('FOSSA License Scan') {
+            steps {
+                dir('debit-service-repo') {
+                    withCredentials([string(credentialsId: 'fossa-api-key', variable: 'FOSSA_API_KEY')]) {
+                        sh 'fossa analyze'
+                        catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+                            sh 'fossa test'
+                        }
+                    }
+                }
+            }
+        }
+        stage('Gitleaks Secrets Scan') {
+            steps {
+                sh 'gitleaks git . --redact -v'
+            }
+        }
+        stage('OWASP ZAP API Security Scan') {
+            steps {
+                sh '''
+                  mkdir -p zap-report && chmod 777 zap-report
+                  java -jar debit-service-repo/target/debit-service-1.0.0.jar --server.port=8085 > app.log 2>&1 &
+                  APP_PID=$!
+                  trap "kill $APP_PID" EXIT
+                  curl --retry 30 --retry-delay 2 --retry-connrefused -fs http://localhost:8085/v3/api-docs > /dev/null
+                  docker run --rm --network host -v "$PWD/zap-report:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py -t http://localhost:8085/v3/api-docs -f openapi -r zap-report.html -I
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'zap-report/zap-report.html', allowEmptyArchive: true
+                }
+            }
+        }
+    }
+}

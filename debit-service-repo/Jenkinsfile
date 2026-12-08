@@ -1,0 +1,71 @@
+pipeline {
+  agent { label 'java-docker-aws' }
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+  }
+  tools {
+    jdk 'JDK21'
+    maven 'Maven3'
+  }
+  environment {
+    APP_NAME = 'debit-service'
+    AWS_REGION = 'ap-south-1'
+    AWS_ACCOUNT_ID = '123456789012' // Replace with your AWS account ID
+    ECR_REGISTRY = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+    SONAR_PROJECT_KEY = 'debit-service'
+    IMAGE_TAG = "${BUILD_NUMBER}-${GIT_COMMIT.take(7)}"
+  }
+  stages {
+    stage('Checkout Source Code') {
+      steps { checkout scm }
+    }
+    stage('Build and Unit Test') {
+      steps { sh 'mvn -B clean verify' }
+      post { always { junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml' } }
+    }
+    stage('SonarQube Analysis') {
+      steps {
+        withSonarQubeEnv('SonarQube') {
+          sh 'mvn -B sonar:sonar -Dsonar.projectKey=$SONAR_PROJECT_KEY'
+        }
+      }
+    }
+    stage('Quality Gate') {
+      steps { timeout(time: 5, unit: 'MINUTES') { waitForQualityGate abortPipeline: true } }
+    }
+    stage('Trivy Source Scan') {
+      steps { sh 'trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL .' }
+    }
+    stage('Publish JAR to JFrog') {
+      steps {
+        // Configure Maven distributionManagement and credentials/settings.xml in Jenkins.
+        sh 'mvn -B deploy'
+      }
+    }
+    stage('Build Docker Image') {
+      steps { sh 'docker build -t $APP_NAME:$IMAGE_TAG .' }
+    }
+    stage('Trivy Image Scan') {
+      steps { sh 'trivy image --severity HIGH,CRITICAL $APP_NAME:$IMAGE_TAG' }
+    }
+    stage('Push Image to ECR') {
+      when { branch 'main' }
+      steps {
+        sh '''
+          set -e
+          aws ecr get-login-password --region "$AWS_REGION" |
+            docker login --username AWS --password-stdin "$ECR_REGISTRY"
+          docker tag "$APP_NAME:$IMAGE_TAG" "$ECR_REGISTRY/$APP_NAME:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/$APP_NAME:$IMAGE_TAG"
+        '''
+      }
+    }
+  }
+  post {
+    always { cleanWs() }
+    success { echo 'debit-service CI pipeline completed successfully.' }
+    failure { echo 'debit-service pipeline failed. Review the stage logs.' }
+  }
+}

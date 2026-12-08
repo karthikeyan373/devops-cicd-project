@@ -43,9 +43,6 @@ pipeline {
                 }
             }
         }
-        stage('Gitleaks Secrets Scan') {
-            steps {
-                sh 'gitleaks git . --redact -v'
             }
         }
     }

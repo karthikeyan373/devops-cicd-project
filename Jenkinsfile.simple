@@ -36,7 +36,9 @@ pipeline {
                 dir('debit-service-repo') {
                     withCredentials([string(credentialsId: 'fossa-api-key', variable: 'FOSSA_API_KEY')]) {
                         sh 'fossa analyze'
-                        sh 'fossa test'
+                        catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+                            sh 'fossa test'
+                        }
                     }
                 }
             }

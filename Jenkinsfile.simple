@@ -15,5 +15,14 @@ pipeline {
                 }
             }
         }
+        stage('SonarQube Analysis') {
+            steps {
+                dir('debit-service-repo') {
+                    withSonarQubeEnv('sonar') {
+                        sh 'mvn -B sonar:sonar -Dsonar.projectKey=debit-service'
+                    }
+                }
+            }
+        }
     }
 }

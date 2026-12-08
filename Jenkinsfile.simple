@@ -1,0 +1,19 @@
+pipeline {
+    agent any
+    tools {
+        maven 'maven3'
+        jdk 'jdk21'
+    }
+    stages {
+        stage('Checkout') {
+            steps { checkout scm }
+        }
+        stage('Build') {
+            steps {
+                dir('debit-service-repo') {
+                    sh 'mvn -B clean package -DskipTests'
+                }
+            }
+        }
+    }
+}

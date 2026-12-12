@@ -85,6 +85,15 @@ pipeline {
                 sh 'trivy image --severity HIGH,CRITICAL debit-service:${BUILD_NUMBER}'
             }
         }
+        stage('Helm Package') {
+    steps {
+        dir('debit-service-repo') {
+            sh 'helm lint ./mychart'
+            sh 'helm package ./mychart'
+            archiveArtifacts artifacts: '*.tgz'
+        }
+    }
+}
 
         stage('OWASP ZAP API Scan') {
             steps {

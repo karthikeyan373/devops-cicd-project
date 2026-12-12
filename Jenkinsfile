@@ -53,7 +53,7 @@ pipeline {
 
         stage('FOSSA License Scan') {
             steps {
-                catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS' ) {
+                catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS') {
                     dir('debit-service-repo') {
                         withCredentials([string(credentialsId: 'FOSSA_API_KEY', variable: 'FOSSA_API_KEY')]) {
                             sh 'fossa analyze'
@@ -66,7 +66,7 @@ pipeline {
 
         stage('Gitleaks Secrets Scan') {
             steps {
-                catchError(buildResult: 'SUCCESS', stageResult:'SUCCESS' ) {
+                catchError(buildResult: 'SUCCESS', stageResult: 'SUCCESS') {
                     sh 'gitleaks detect --source . --no-git -v'
                 }
             }
@@ -85,32 +85,34 @@ pipeline {
                 sh 'trivy image --severity HIGH,CRITICAL debit-service:${BUILD_NUMBER}'
             }
         }
+
         stage('Push to ECR') {
-    steps {
-        dir('debit-service-repo') {
-            sh '''
-                REGISTRY=787471169473.dkr.ecr.us-east-1.amazonaws.com
-                REPO=$REGISTRY/debit-service
+            steps {
+                dir('debit-service-repo') {
+                    sh '''
+                        REGISTRY=787471169473.dkr.ecr.us-east-1.amazonaws.com
+                        REPO=$REGISTRY/debit-service
 
-                aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $REGISTRY
+                        aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $REGISTRY
 
-                docker tag debit-service:${BUILD_NUMBER} $REPO:${BUILD_NUMBER}
-                docker tag debit-service:${BUILD_NUMBER} $REPO:latest
-                docker push $REPO:${BUILD_NUMBER}
-                docker push $REPO:latest
-            '''
+                        docker tag debit-service:${BUILD_NUMBER} $REPO:${BUILD_NUMBER}
+                        docker tag debit-service:${BUILD_NUMBER} $REPO:latest
+                        docker push $REPO:${BUILD_NUMBER}
+                        docker push $REPO:latest
+                    '''
+                }
+            }
         }
-    }
-}
+
         stage('Helm Package') {
-    steps {
-        dir('debit-service-repo') {
-            sh 'helm lint ./mychart'
-            sh 'helm package ./mychart'
-            archiveArtifacts artifacts: '*.tgz'
+            steps {
+                dir('debit-service-repo') {
+                    sh 'helm lint ./mychart'
+                    sh 'helm package ./mychart'
+                    archiveArtifacts artifacts: '*.tgz'
+                }
+            }
         }
-    }
-}
 
         stage('OWASP ZAP API Scan') {
             steps {
@@ -124,18 +126,3 @@ pipeline {
                         if curl -sf -o /dev/null http://localhost:8082/v3/api-docs; then
                             SCAN="zap-api-scan.py -t http://localhost:8082/v3/api-docs -f openapi"
                         else
-                            SCAN="zap-baseline.py -t http://localhost:8082"
-                        fi
-                        docker run --rm --network host -v "$WORKSPACE/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable $SCAN -r zap.html
-                    '''
-                }
-            }
-            post {
-                always {
-                    sh 'docker rm -f debit-test || true'
-                    archiveArtifacts artifacts: 'zap/zap.html', allowEmptyArchive: true
-                }
-            }
-        }
-    }
-}

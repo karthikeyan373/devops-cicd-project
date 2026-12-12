@@ -7,11 +7,6 @@ pipeline {
     }
 
     stages {
-        stage('Checkout SCM') {
-            steps {
-                echo 'Checking out source code'
-            }
-        }
 
         stage('Tool Install') {
             steps {
@@ -33,6 +28,12 @@ pipeline {
         stage('Maven Build') {
             steps {
                 sh 'mvn clean package'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                sh 'mvn test'
             }
         }
     }

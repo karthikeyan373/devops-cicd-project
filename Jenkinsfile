@@ -122,6 +122,29 @@ pipeline {
                         docker run -d --name debit-test -p 127.0.0.1:8082:8082 debit-service:${BUILD_NUMBER}
                         for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:8082 && break; sleep 2; done
                         docker logs --tail 30 debit-test
+SCAN="zap-baseline.py -t http://localhost:8082"
+                        fi
+                        docker run --rm --network host -v "$WORKSPACE/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable $SCAN -r zap.html || true
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker rm -f debit-test || true'
+            archiveArtifacts artifacts: 'zap/zap.html, **/*.tgz', allowEmptyArchive: true
+        }
+    }
+}
+
+
+
+
+
+
+                        
                         mkdir -p zap && chmod 777 zap && rm -f zap/zap.html
                         if curl -sf -o /dev/null http://localhost:8082/v3/api-docs; then
                             SCAN="zap-api-scan.py -t http://localhost:8082/v3/api-docs -f openapi"

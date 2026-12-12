@@ -70,3 +70,5 @@ stage('FOSSA License Scan') {
                 }
             }
         }
+        }   // stages close
+}       // pipeline close

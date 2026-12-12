@@ -54,7 +54,7 @@ stage('FOSSA License Scan') {
             steps {
                 catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
                     dir('debit-service-repo') {
-                        withCredentials([string(credentialsId: 'fossa-api-key', variable: 'FOSSA_API_KEY')]) {
+                        withCredentials([string(credentialsId: 'FOSSA_API_KEY', variable: 'FOSSA_API_KEY')]) {
                             sh 'fossa analyze'
                             sh 'fossa test'
                         }

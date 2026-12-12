@@ -71,7 +71,13 @@ pipeline {
                 }
             }
         }
-
+stage('OWASP Dependency Check') {
+  options { timeout(time: 30, unit: 'MINUTES') }
+  steps {
+    dependencyCheck additionalArguments: '--scan ./ --format HTML --format XML --data /var/lib/jenkins/odc-data', odcInstallation: 'dependency-check'
+    dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
+  }
+}
         stage('Docker Image Build') {
             steps {
                 dir('debit-service-repo') {

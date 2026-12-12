@@ -6,21 +6,21 @@ pipeline {
         maven 'Maven3'
     }
 
+    environment {
+        SONAR_PROJECT_KEY = 'debit-service'
+    }
+
     stages {
-        stage('Tool Install') {
+        stage('Checkout') {
             steps {
-                sh '''
-                    java -version
-                    mvn -version
-                    git --version
-                '''
+                checkout scm
             }
         }
 
-        stage('Maven Build') {
+        stage('Build') {
             steps {
                 dir('debit-service-repo') {
-                    sh 'mvn clean package'
+                    sh 'mvn clean package -DskipTests'
                 }
             }
         }
@@ -30,6 +30,41 @@ pipeline {
                 dir('debit-service-repo') {
                     sh 'mvn test'
                 }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                dir('debit-service-repo') {
+                    withSonarQubeEnv('SonarQube') {
+                        sh "mvn sonar:sonar -Dsonar.projectKey=${SONAR_PROJECT_KEY}"
+                    }
+                }
+            }
+        }
+
+        stage('SonarQube Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('FOSSA License Scan') {
+            steps {
+                dir('debit-service-repo') {
+                    withCredentials([string(credentialsId: 'fossa-api-key', variable: 'FOSSA_API_KEY')]) {
+                        sh 'fossa analyze'
+                        sh 'fossa test'
+                    }
+                }
+            }
+        }
+
+        stage('Gitleaks Secrets Scan') {
+            steps {
+                sh 'gitleaks detect --source . --no-git -v'
             }
         }
     }

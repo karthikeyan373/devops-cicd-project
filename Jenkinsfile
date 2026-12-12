@@ -50,7 +50,8 @@ pipeline {
                 }
             }
         }
-stage('FOSSA License Scan') {
+
+        stage('FOSSA License Scan') {
             steps {
                 catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
                     dir('debit-service-repo') {
@@ -70,5 +71,45 @@ stage('FOSSA License Scan') {
                 }
             }
         }
-        }   // stages close
-}       // pipeline close
+
+        stage('Docker Image Build') {
+            steps {
+                dir('debit-service-repo') {
+                    sh 'docker build -t debit-service:${BUILD_NUMBER} .'
+                }
+            }
+        }
+
+        stage('Trivy Image Scan') {
+            steps {
+                sh 'trivy image --severity HIGH,CRITICAL debit-service:${BUILD_NUMBER}'
+            }
+        }
+
+        stage('OWASP ZAP API Scan') {
+            steps {
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    sh '''
+                        docker rm -f debit-test || true
+                        docker run -d --name debit-test -p 127.0.0.1:8082:8082 debit-service:${BUILD_NUMBER}
+                        for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:8082 && break; sleep 2; done
+                        docker logs --tail 30 debit-test
+                        mkdir -p zap && chmod 777 zap && rm -f zap/zap.html
+                        if curl -sf -o /dev/null http://localhost:8082/v3/api-docs; then
+                            SCAN="zap-api-scan.py -t http://localhost:8082/v3/api-docs -f openapi"
+                        else
+                            SCAN="zap-baseline.py -t http://localhost:8082"
+                        fi
+                        docker run --rm --network host -v "$WORKSPACE/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable $SCAN -r zap.html
+                    '''
+                }
+            }
+            post {
+                always {
+                    sh 'docker rm -f debit-test || true'
+                    archiveArtifacts artifacts: 'zap/zap.html', allowEmptyArchive: true
+                }
+            }
+        }
+    }
+}

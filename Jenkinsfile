@@ -85,6 +85,23 @@ pipeline {
                 sh 'trivy image --severity HIGH,CRITICAL debit-service:${BUILD_NUMBER}'
             }
         }
+        stage('Push to ECR') {
+    steps {
+        dir('debit-service-repo') {
+            sh '''
+                REGISTRY=787471169473.dkr.ecr.us-east-1.amazonaws.com
+                REPO=$REGISTRY/debit-service
+
+                aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $REGISTRY
+
+                docker tag debit-service:${BUILD_NUMBER} $REPO:${BUILD_NUMBER}
+                docker tag debit-service:${BUILD_NUMBER} $REPO:latest
+                docker push $REPO:${BUILD_NUMBER}
+                docker push $REPO:latest
+            '''
+        }
+    }
+}
         stage('Helm Package') {
     steps {
         dir('debit-service-repo') {

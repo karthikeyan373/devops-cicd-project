@@ -53,7 +53,7 @@ pipeline {
 
         stage('FOSSA License Scan') {
             steps {
-                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                catchError(buildResult: 'SUCCESS', stageResult: ) {
                     dir('debit-service-repo') {
                         withCredentials([string(credentialsId: 'FOSSA_API_KEY', variable: 'FOSSA_API_KEY')]) {
                             sh 'fossa analyze'
@@ -66,7 +66,7 @@ pipeline {
 
         stage('Gitleaks Secrets Scan') {
             steps {
-                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                catchError(buildResult: 'SUCCESS', stageResult: ) {
                     sh 'gitleaks detect --source . --no-git -v'
                 }
             }

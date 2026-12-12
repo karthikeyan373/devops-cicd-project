@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     tools {
-        jdk 'JDK'
+        jdk 'jdk21'
         maven 'Maven3'
     }
 

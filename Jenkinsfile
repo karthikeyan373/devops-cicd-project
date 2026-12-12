@@ -7,7 +7,6 @@ pipeline {
     }
 
     stages {
-
         stage('Tool Install') {
             steps {
                 sh '''
@@ -18,22 +17,19 @@ pipeline {
             }
         }
 
-        stage('Checkout') {
-            steps {
-                git branch: 'main',
-                    url: 'https://github.com/karthikeyan373/devops-cicd-project.git'
-            }
-        }
-
         stage('Maven Build') {
             steps {
-                sh 'mvn clean package'
+                dir('debit-service-repo') {
+                    sh 'mvn clean package'
+                }
             }
         }
 
         stage('Test') {
             steps {
-                sh 'mvn test'
+                dir('debit-service-repo') {
+                    sh 'mvn test'
+                }
             }
         }
     }

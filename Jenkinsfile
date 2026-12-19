@@ -137,7 +137,7 @@ stage('OWASP Dependency Check') {
                 }
             }
         }
-    }
+    
     stage('Deploy to EKS') {
             steps {
                 dir('debit-service-repo') {
@@ -159,7 +159,7 @@ stage('OWASP Dependency Check') {
                 }
             }
         }
-
+    }
     post {
         always {
             sh 'docker rm -f debit-test || true'

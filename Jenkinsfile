@@ -138,6 +138,27 @@ stage('OWASP Dependency Check') {
             }
         }
     }
+    stage('Deploy to EKS') {
+            steps {
+                dir('debit-service-repo') {
+                    sh '''
+                        REGISTRY=787471169473.dkr.ecr.us-east-1.amazonaws.com
+                        REPO=$REGISTRY/debit-service
+
+                        aws eks update-kubeconfig --name devops-cicd-cluster --region us-east-1
+
+                        helm upgrade --install debit-service ./mychart \
+                          --namespace debit-service \
+                          --set image.repository=$REPO \
+                          --set image.tag=${BUILD_NUMBER} \
+                          --wait --timeout 5m
+
+                        kubectl get pods -n debit-service
+                        kubectl get svc -n debit-service
+                    '''
+                }
+            }
+        }
 
     post {
         always {

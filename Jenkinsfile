@@ -151,7 +151,7 @@ stage('OWASP Dependency Check') {
                           --namespace debit-service \
                           --set image.repository=$REPO \
                           --set image.tag=${BUILD_NUMBER} \
-                          --wait --timeout 5m
+                          --wait --timeout 10m
 
                         kubectl get pods -n debit-service
                         kubectl get svc -n debit-service

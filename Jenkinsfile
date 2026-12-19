@@ -159,6 +159,25 @@ stage('OWASP Dependency Check') {
                 }
             }
         }
+    
+    stage('Post Deployment Verification') {
+            steps {
+                sh '''
+                    LB=$(kubectl get svc debit-service-mychart -n debit-service -o jsonpath="{.status.loadBalancer.ingress[0].hostname}")
+                    echo "Testing http://$LB/api/debit/transactions"
+                    for i in $(seq 1 30); do
+                      if curl -sf http://$LB/api/debit/transactions; then
+                        echo "Smoke test PASSED"
+                        exit 0
+                      fi
+                      echo "Waiting for app... ($i/30)"
+                      sleep 10
+                    done
+                    echo "Smoke test FAILED"
+                    exit 1
+                '''
+            }
+        }
     }
     post {
         always {
